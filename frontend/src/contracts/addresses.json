@@ -1,0 +1,8 @@
+{
+  "network": "localhost",
+  "chainId": 31337,
+  "LandRegistryAnchor": "0x0000000000000000000000000000000000000000",
+  "LandRegistry":       "0x0000000000000000000000000000000000000000",
+  "deployer":           "0x0000000000000000000000000000000000000000",
+  "deployedAt":         "pending"
+}

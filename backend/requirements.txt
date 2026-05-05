@@ -1,0 +1,35 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic==2.9.2
+sqlalchemy==2.0.35
+psycopg2-binary==2.9.9
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.9
+
+# AI / ML
+numpy==1.26.4
+pandas==2.2.2
+scikit-learn==1.5.2
+xgboost==2.1.1
+joblib==1.4.2
+shap==0.46.0
+lime==0.2.0.1
+
+# NLP
+spacy==3.7.6
+transformers==4.44.2
+
+# Vision
+opencv-python-headless==4.10.0.84
+torch==2.4.1
+torchvision==0.19.1
+Pillow==10.4.0
+
+# Blockchain
+web3==6.20.3
+ipfshttpclient==0.8.0a2
+requests==2.32.3
+
+# Utils
+python-dotenv==1.0.1

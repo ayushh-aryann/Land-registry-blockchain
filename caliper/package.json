@@ -1,0 +1,9 @@
+{
+  "name": "land-registry-caliper",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@hyperledger/caliper-core": "0.5.0",
+    "@hyperledger/caliper-fabric": "0.5.0"
+  }
+}

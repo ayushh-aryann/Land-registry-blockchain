@@ -1,0 +1,40 @@
+test:
+  name: land-registry-benchmark
+  description: Benchmark for the land-registry Go chaincode on Fabric 2.5
+  workers:
+    type: local
+    number: 4
+  rounds:
+    - label: RegisterParcel
+      description: Submit new parcel registrations
+      txNumber: 100
+      rateControl:
+        type: fixed-rate
+        opts: { tps: 10 }
+      workload:
+        module: workloads/register-parcel.js
+
+    - label: QueryParcel
+      description: Read parcels from the world state
+      txNumber: 200
+      rateControl:
+        type: fixed-rate
+        opts: { tps: 20 }
+      workload:
+        module: workloads/query-parcel.js
+
+    - label: TransferTitle
+      description: Transfer title between owners
+      txNumber: 50
+      rateControl:
+        type: fixed-rate
+        opts: { tps: 5 }
+      workload:
+        module: workloads/transfer-title.js
+
+monitors:
+  resource:
+    - module: docker
+      options:
+        interval: 2
+        containers: ["all"]

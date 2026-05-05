@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Models / generated data
+backend/models/saved/*.joblib
+backend/models/saved/*.pt
+backend/_local.db
+backend/_ipfs_local/
+
+# Node
+node_modules/
+dist/
+.cache/
+
+# Hardhat
+contracts/artifacts/
+contracts/cache/
+
+# Fabric artifacts
+fabric/crypto-config/
+fabric/channel-artifacts/
+
+# Test outputs
+results/*.json
+results/*.html
+
+# Editor
+.vscode/
+.idea/
+.DS_Store

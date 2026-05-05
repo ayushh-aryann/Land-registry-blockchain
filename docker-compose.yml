@@ -1,0 +1,146 @@
+version: "3.8"
+
+# ---------------------------------------------------------------------------
+# Master compose - orchestrates Hardhat, IPFS, Postgres, FastAPI, Frontend.
+#
+# Hyperledger Fabric is brought up via fabric/docker-compose-fabric.yaml
+# (called by scripts/bootstrap.sh) so that the heavy Fabric services share
+# the same `fabric_network` external network this file references.
+# ---------------------------------------------------------------------------
+
+networks:
+  fabric_network:
+    external: true            # created by scripts/bootstrap.sh / fabric compose
+  app_network:
+    name: app_network
+
+volumes:
+  ipfs_data:
+  pg_data:
+
+services:
+  # -----------------------------------------------------------------
+  # Ethereum (Hardhat local node)
+  # -----------------------------------------------------------------
+  hardhat:
+    build:
+      context: ./contracts
+    image: land-registry/hardhat:latest
+    container_name: hardhat
+    ports:
+      - "8545:8545"
+    networks: [app_network, fabric_network]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # -----------------------------------------------------------------
+  # IPFS (Kubo)
+  # -----------------------------------------------------------------
+  ipfs:
+    image: ipfs/kubo:latest
+    container_name: ipfs
+    ports:
+      - "4001:4001"
+      - "5001:5001"
+      - "8080:8080"
+    volumes:
+      - ipfs_data:/data/ipfs
+    networks: [app_network, fabric_network]
+
+  # -----------------------------------------------------------------
+  # PostgreSQL
+  # -----------------------------------------------------------------
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    environment:
+      POSTGRES_DB: land_registry
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks: [app_network]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d land_registry"]
+      interval: 5s
+      retries: 10
+
+  # -----------------------------------------------------------------
+  # FastAPI backend
+  # -----------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: land-registry/api:latest
+    container_name: api
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ipfs:
+        condition: service_started
+      hardhat:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://admin:secret@postgres:5432/land_registry
+      FABRIC_PEER:  peer0.registrar.land-registry.com:7051
+      FABRIC_CHANNEL: land-channel
+      FABRIC_CHAINCODE: land-registry
+      FABRIC_CLI: cli
+      ETH_NODE: http://hardhat:8545
+      IPFS_API: /ip4/ipfs/tcp/5001
+      IPFS_GATEWAY: http://ipfs:8080
+      TAU: "0.35"
+      W_FRAUD: "0.5"
+      W_NLP:   "0.3"
+      W_VISION:"0.2"
+      JWT_SECRET: "change-me-please"
+      LOG_LEVEL: INFO
+    volumes:
+      - ./fabric/crypto-config:/app/crypto-config:ro
+      - /var/run/docker.sock:/var/run/docker.sock        # so api can exec the cli container
+    networks: [app_network, fabric_network]
+
+  # -----------------------------------------------------------------
+  # React frontend (Vite dev server for prototype)
+  # -----------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+    image: land-registry/frontend:latest
+    container_name: frontend
+    ports:
+      - "3000:3000"
+    depends_on: [api]
+    environment:
+      VITE_API_URL: http://localhost:8000
+      VITE_ETH_URL: http://localhost:8545
+    networks: [app_network]
+
+  # -----------------------------------------------------------------
+  # Hyperledger Caliper (benchmark profile)
+  # -----------------------------------------------------------------
+  caliper:
+    image: hyperledger/caliper:0.5
+    container_name: caliper
+    profiles: ["benchmark"]
+    working_dir: /hyperledger/caliper/workspace
+    command:
+      - launch
+      - manager
+      - --caliper-bind-sut=fabric:2.5
+      - --caliper-benchconfig=benchmarks/land-registry.yaml
+      - --caliper-networkconfig=network-config.yaml
+      - --caliper-flow-only-test
+    volumes:
+      - ./caliper:/hyperledger/caliper/workspace
+      - ./fabric/crypto-config:/crypto-config:ro
+      - ./results:/hyperledger/caliper/workspace/results
+    networks: [app_network, fabric_network]

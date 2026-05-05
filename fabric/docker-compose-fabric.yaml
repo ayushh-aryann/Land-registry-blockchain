@@ -1,0 +1,339 @@
+version: "3.8"
+
+networks:
+  fabric_network:
+    name: fabric_network
+
+volumes:
+  orderer_data:
+  peer0_registrar_data:
+  peer1_registrar_data:
+  peer0_government_data:
+  peer1_government_data:
+  couchdb0_registrar_data:
+  couchdb1_registrar_data:
+  couchdb0_government_data:
+  couchdb1_government_data:
+
+services:
+  ##############################################################
+  # Fabric CA (Registrar)
+  ##############################################################
+  ca.registrar.land-registry.com:
+    container_name: ca.registrar.land-registry.com
+    image: hyperledger/fabric-ca:1.5
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_CA_NAME=ca-registrar
+      - FABRIC_CA_SERVER_TLS_ENABLED=true
+      - FABRIC_CA_SERVER_PORT=7054
+    ports:
+      - "7054:7054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./crypto-config/peerOrganizations/registrar.land-registry.com/ca/:/etc/hyperledger/fabric-ca-server-config
+    networks:
+      - fabric_network
+
+  ##############################################################
+  # Fabric CA (Government)
+  ##############################################################
+  ca.government.land-registry.com:
+    container_name: ca.government.land-registry.com
+    image: hyperledger/fabric-ca:1.5
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+      - FABRIC_CA_SERVER_CA_NAME=ca-government
+      - FABRIC_CA_SERVER_TLS_ENABLED=true
+      - FABRIC_CA_SERVER_PORT=8054
+    ports:
+      - "8054:8054"
+    command: sh -c 'fabric-ca-server start -b admin:adminpw -d'
+    volumes:
+      - ./crypto-config/peerOrganizations/government.land-registry.com/ca/:/etc/hyperledger/fabric-ca-server-config
+    networks:
+      - fabric_network
+
+  ##############################################################
+  # Orderer
+  ##############################################################
+  orderer.orderer.land-registry.com:
+    container_name: orderer.orderer.land-registry.com
+    image: hyperledger/fabric-orderer:2.5
+    environment:
+      - FABRIC_LOGGING_SPEC=INFO
+      - ORDERER_GENERAL_LISTENADDRESS=0.0.0.0
+      - ORDERER_GENERAL_LISTENPORT=7050
+      - ORDERER_GENERAL_LOCALMSPID=OrdererMSP
+      - ORDERER_GENERAL_LOCALMSPDIR=/var/hyperledger/orderer/msp
+      - ORDERER_GENERAL_TLS_ENABLED=true
+      - ORDERER_GENERAL_TLS_PRIVATEKEY=/var/hyperledger/orderer/tls/server.key
+      - ORDERER_GENERAL_TLS_CERTIFICATE=/var/hyperledger/orderer/tls/server.crt
+      - ORDERER_GENERAL_TLS_ROOTCAS=[/var/hyperledger/orderer/tls/ca.crt]
+      - ORDERER_GENERAL_BOOTSTRAPMETHOD=file
+      - ORDERER_GENERAL_BOOTSTRAPFILE=/var/hyperledger/orderer/orderer.genesis.block
+      - ORDERER_CHANNELPARTICIPATION_ENABLED=true
+      - ORDERER_ADMIN_TLS_ENABLED=true
+      - ORDERER_ADMIN_TLS_CERTIFICATE=/var/hyperledger/orderer/tls/server.crt
+      - ORDERER_ADMIN_TLS_PRIVATEKEY=/var/hyperledger/orderer/tls/server.key
+      - ORDERER_ADMIN_TLS_ROOTCAS=[/var/hyperledger/orderer/tls/ca.crt]
+      - ORDERER_ADMIN_LISTENADDRESS=0.0.0.0:7053
+      - ORDERER_OPERATIONS_LISTENADDRESS=0.0.0.0:9443
+    working_dir: /opt/gopath/src/github.com/hyperledger/fabric
+    command: orderer
+    volumes:
+      - ./channel-artifacts/genesis.block:/var/hyperledger/orderer/orderer.genesis.block
+      - ./crypto-config/ordererOrganizations/orderer.land-registry.com/orderers/orderer.orderer.land-registry.com/msp:/var/hyperledger/orderer/msp
+      - ./crypto-config/ordererOrganizations/orderer.land-registry.com/orderers/orderer.orderer.land-registry.com/tls:/var/hyperledger/orderer/tls
+      - orderer_data:/var/hyperledger/production/orderer
+    ports:
+      - "7050:7050"
+      - "7053:7053"
+      - "9443:9443"
+    networks:
+      - fabric_network
+
+  ##############################################################
+  # CouchDB containers (state DB for each peer)
+  ##############################################################
+  couchdb0.registrar:
+    container_name: couchdb0.registrar
+    image: couchdb:3.3
+    environment:
+      - COUCHDB_USER=admin
+      - COUCHDB_PASSWORD=adminpw
+    ports:
+      - "5984:5984"
+    volumes:
+      - couchdb0_registrar_data:/opt/couchdb/data
+    networks:
+      - fabric_network
+
+  couchdb1.registrar:
+    container_name: couchdb1.registrar
+    image: couchdb:3.3
+    environment:
+      - COUCHDB_USER=admin
+      - COUCHDB_PASSWORD=adminpw
+    ports:
+      - "6984:5984"
+    volumes:
+      - couchdb1_registrar_data:/opt/couchdb/data
+    networks:
+      - fabric_network
+
+  couchdb0.government:
+    container_name: couchdb0.government
+    image: couchdb:3.3
+    environment:
+      - COUCHDB_USER=admin
+      - COUCHDB_PASSWORD=adminpw
+    ports:
+      - "7984:5984"
+    volumes:
+      - couchdb0_government_data:/opt/couchdb/data
+    networks:
+      - fabric_network
+
+  couchdb1.government:
+    container_name: couchdb1.government
+    image: couchdb:3.3
+    environment:
+      - COUCHDB_USER=admin
+      - COUCHDB_PASSWORD=adminpw
+    ports:
+      - "8984:5984"
+    volumes:
+      - couchdb1_government_data:/opt/couchdb/data
+    networks:
+      - fabric_network
+
+  ##############################################################
+  # Peers - RegistrarOrg
+  ##############################################################
+  peer0.registrar.land-registry.com:
+    container_name: peer0.registrar.land-registry.com
+    image: hyperledger/fabric-peer:2.5
+    environment:
+      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
+      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric_network
+      - FABRIC_LOGGING_SPEC=INFO
+      - CORE_PEER_TLS_ENABLED=true
+      - CORE_PEER_PROFILE_ENABLED=true
+      - CORE_PEER_TLS_CERT_FILE=/etc/hyperledger/fabric/tls/server.crt
+      - CORE_PEER_TLS_KEY_FILE=/etc/hyperledger/fabric/tls/server.key
+      - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
+      - CORE_PEER_ID=peer0.registrar.land-registry.com
+      - CORE_PEER_ADDRESS=peer0.registrar.land-registry.com:7051
+      - CORE_PEER_LISTENADDRESS=0.0.0.0:7051
+      - CORE_PEER_CHAINCODEADDRESS=peer0.registrar.land-registry.com:7052
+      - CORE_PEER_CHAINCODELISTENADDRESS=0.0.0.0:7052
+      - CORE_PEER_GOSSIP_BOOTSTRAP=peer1.registrar.land-registry.com:8051
+      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer0.registrar.land-registry.com:7051
+      - CORE_PEER_LOCALMSPID=RegistrarMSP
+      - CORE_LEDGER_STATE_STATEDATABASE=CouchDB
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS=couchdb0.registrar:5984
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME=admin
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD=adminpw
+      - CORE_OPERATIONS_LISTENADDRESS=0.0.0.0:9444
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./crypto-config/peerOrganizations/registrar.land-registry.com/peers/peer0.registrar.land-registry.com/msp:/etc/hyperledger/fabric/msp
+      - ./crypto-config/peerOrganizations/registrar.land-registry.com/peers/peer0.registrar.land-registry.com/tls:/etc/hyperledger/fabric/tls
+      - peer0_registrar_data:/var/hyperledger/production
+    working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
+    command: peer node start
+    ports:
+      - "7051:7051"
+      - "9444:9444"
+    depends_on:
+      - couchdb0.registrar
+      - orderer.orderer.land-registry.com
+    networks:
+      - fabric_network
+
+  peer1.registrar.land-registry.com:
+    container_name: peer1.registrar.land-registry.com
+    image: hyperledger/fabric-peer:2.5
+    environment:
+      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
+      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric_network
+      - FABRIC_LOGGING_SPEC=INFO
+      - CORE_PEER_TLS_ENABLED=true
+      - CORE_PEER_TLS_CERT_FILE=/etc/hyperledger/fabric/tls/server.crt
+      - CORE_PEER_TLS_KEY_FILE=/etc/hyperledger/fabric/tls/server.key
+      - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
+      - CORE_PEER_ID=peer1.registrar.land-registry.com
+      - CORE_PEER_ADDRESS=peer1.registrar.land-registry.com:8051
+      - CORE_PEER_LISTENADDRESS=0.0.0.0:8051
+      - CORE_PEER_CHAINCODEADDRESS=peer1.registrar.land-registry.com:8052
+      - CORE_PEER_CHAINCODELISTENADDRESS=0.0.0.0:8052
+      - CORE_PEER_GOSSIP_BOOTSTRAP=peer0.registrar.land-registry.com:7051
+      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer1.registrar.land-registry.com:8051
+      - CORE_PEER_LOCALMSPID=RegistrarMSP
+      - CORE_LEDGER_STATE_STATEDATABASE=CouchDB
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS=couchdb1.registrar:5984
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME=admin
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD=adminpw
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./crypto-config/peerOrganizations/registrar.land-registry.com/peers/peer1.registrar.land-registry.com/msp:/etc/hyperledger/fabric/msp
+      - ./crypto-config/peerOrganizations/registrar.land-registry.com/peers/peer1.registrar.land-registry.com/tls:/etc/hyperledger/fabric/tls
+      - peer1_registrar_data:/var/hyperledger/production
+    working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
+    command: peer node start
+    ports:
+      - "8051:8051"
+    depends_on:
+      - couchdb1.registrar
+    networks:
+      - fabric_network
+
+  ##############################################################
+  # Peers - GovernmentOrg
+  ##############################################################
+  peer0.government.land-registry.com:
+    container_name: peer0.government.land-registry.com
+    image: hyperledger/fabric-peer:2.5
+    environment:
+      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
+      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric_network
+      - FABRIC_LOGGING_SPEC=INFO
+      - CORE_PEER_TLS_ENABLED=true
+      - CORE_PEER_TLS_CERT_FILE=/etc/hyperledger/fabric/tls/server.crt
+      - CORE_PEER_TLS_KEY_FILE=/etc/hyperledger/fabric/tls/server.key
+      - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
+      - CORE_PEER_ID=peer0.government.land-registry.com
+      - CORE_PEER_ADDRESS=peer0.government.land-registry.com:9051
+      - CORE_PEER_LISTENADDRESS=0.0.0.0:9051
+      - CORE_PEER_CHAINCODEADDRESS=peer0.government.land-registry.com:9052
+      - CORE_PEER_CHAINCODELISTENADDRESS=0.0.0.0:9052
+      - CORE_PEER_GOSSIP_BOOTSTRAP=peer1.government.land-registry.com:10051
+      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer0.government.land-registry.com:9051
+      - CORE_PEER_LOCALMSPID=GovernmentMSP
+      - CORE_LEDGER_STATE_STATEDATABASE=CouchDB
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS=couchdb0.government:5984
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME=admin
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD=adminpw
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./crypto-config/peerOrganizations/government.land-registry.com/peers/peer0.government.land-registry.com/msp:/etc/hyperledger/fabric/msp
+      - ./crypto-config/peerOrganizations/government.land-registry.com/peers/peer0.government.land-registry.com/tls:/etc/hyperledger/fabric/tls
+      - peer0_government_data:/var/hyperledger/production
+    working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
+    command: peer node start
+    ports:
+      - "9051:9051"
+    depends_on:
+      - couchdb0.government
+    networks:
+      - fabric_network
+
+  peer1.government.land-registry.com:
+    container_name: peer1.government.land-registry.com
+    image: hyperledger/fabric-peer:2.5
+    environment:
+      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
+      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=fabric_network
+      - FABRIC_LOGGING_SPEC=INFO
+      - CORE_PEER_TLS_ENABLED=true
+      - CORE_PEER_TLS_CERT_FILE=/etc/hyperledger/fabric/tls/server.crt
+      - CORE_PEER_TLS_KEY_FILE=/etc/hyperledger/fabric/tls/server.key
+      - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
+      - CORE_PEER_ID=peer1.government.land-registry.com
+      - CORE_PEER_ADDRESS=peer1.government.land-registry.com:10051
+      - CORE_PEER_LISTENADDRESS=0.0.0.0:10051
+      - CORE_PEER_CHAINCODEADDRESS=peer1.government.land-registry.com:10052
+      - CORE_PEER_CHAINCODELISTENADDRESS=0.0.0.0:10052
+      - CORE_PEER_GOSSIP_BOOTSTRAP=peer0.government.land-registry.com:9051
+      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer1.government.land-registry.com:10051
+      - CORE_PEER_LOCALMSPID=GovernmentMSP
+      - CORE_LEDGER_STATE_STATEDATABASE=CouchDB
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS=couchdb1.government:5984
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME=admin
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD=adminpw
+    volumes:
+      - /var/run/docker.sock:/host/var/run/docker.sock
+      - ./crypto-config/peerOrganizations/government.land-registry.com/peers/peer1.government.land-registry.com/msp:/etc/hyperledger/fabric/msp
+      - ./crypto-config/peerOrganizations/government.land-registry.com/peers/peer1.government.land-registry.com/tls:/etc/hyperledger/fabric/tls
+      - peer1_government_data:/var/hyperledger/production
+    working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
+    command: peer node start
+    ports:
+      - "10051:10051"
+    depends_on:
+      - couchdb1.government
+    networks:
+      - fabric_network
+
+  ##############################################################
+  # CLI container (admin operations)
+  ##############################################################
+  cli:
+    container_name: cli
+    image: hyperledger/fabric-tools:2.5
+    tty: true
+    stdin_open: true
+    environment:
+      - GOPATH=/opt/gopath
+      - FABRIC_LOGGING_SPEC=INFO
+      - CORE_PEER_ID=cli
+      - CORE_PEER_ADDRESS=peer0.registrar.land-registry.com:7051
+      - CORE_PEER_LOCALMSPID=RegistrarMSP
+      - CORE_PEER_TLS_ENABLED=true
+      - CORE_PEER_TLS_CERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/registrar.land-registry.com/peers/peer0.registrar.land-registry.com/tls/server.crt
+      - CORE_PEER_TLS_KEY_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/registrar.land-registry.com/peers/peer0.registrar.land-registry.com/tls/server.key
+      - CORE_PEER_TLS_ROOTCERT_FILE=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/registrar.land-registry.com/peers/peer0.registrar.land-registry.com/tls/ca.crt
+      - CORE_PEER_MSPCONFIGPATH=/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/peerOrganizations/registrar.land-registry.com/users/Admin@registrar.land-registry.com/msp
+    working_dir: /opt/gopath/src/github.com/hyperledger/fabric/peer
+    command: /bin/bash
+    volumes:
+      - /var/run/:/host/var/run/
+      - ../chaincode/:/opt/gopath/src/github.com/chaincode
+      - ./crypto-config:/opt/gopath/src/github.com/hyperledger/fabric/peer/crypto/
+      - ./channel-artifacts:/opt/gopath/src/github.com/hyperledger/fabric/peer/channel-artifacts
+    depends_on:
+      - peer0.registrar.land-registry.com
+      - peer0.government.land-registry.com
+    networks:
+      - fabric_network

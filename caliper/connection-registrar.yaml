@@ -1,0 +1,41 @@
+name: registrar-connection
+version: "1.0.0"
+client:
+  organization: RegistrarMSP
+  connection:
+    timeout:
+      peer: { endorser: "300" }
+      orderer: "300"
+organizations:
+  RegistrarMSP:
+    mspid: RegistrarMSP
+    peers: [peer0.registrar.land-registry.com, peer1.registrar.land-registry.com]
+peers:
+  peer0.registrar.land-registry.com:
+    url: grpcs://peer0.registrar.land-registry.com:7051
+    tlsCACerts:
+      path: /crypto-config/peerOrganizations/registrar.land-registry.com/peers/peer0.registrar.land-registry.com/tls/ca.crt
+    grpcOptions:
+      ssl-target-name-override: peer0.registrar.land-registry.com
+      hostnameOverride: peer0.registrar.land-registry.com
+  peer1.registrar.land-registry.com:
+    url: grpcs://peer1.registrar.land-registry.com:8051
+    tlsCACerts:
+      path: /crypto-config/peerOrganizations/registrar.land-registry.com/peers/peer1.registrar.land-registry.com/tls/ca.crt
+    grpcOptions:
+      ssl-target-name-override: peer1.registrar.land-registry.com
+orderers:
+  orderer.orderer.land-registry.com:
+    url: grpcs://orderer.orderer.land-registry.com:7050
+    tlsCACerts:
+      path: /crypto-config/ordererOrganizations/orderer.land-registry.com/orderers/orderer.orderer.land-registry.com/tls/ca.crt
+channels:
+  land-channel:
+    orderers: [orderer.orderer.land-registry.com]
+    peers:
+      peer0.registrar.land-registry.com:
+        endorsingPeer: true
+        chaincodeQuery: true
+      peer1.registrar.land-registry.com:
+        endorsingPeer: true
+        chaincodeQuery: true

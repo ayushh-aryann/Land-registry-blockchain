@@ -1,0 +1,35 @@
+name: land-registry-network
+version: "2.0.0"
+caliper:
+  blockchain: fabric
+
+channels:
+  - channelName: land-channel
+    contracts:
+      - id: land-registry
+        version: "1.0"
+
+organizations:
+  - mspid: RegistrarMSP
+    identities:
+      certificates:
+        - name: Admin
+          clientPrivateKey:
+            path: /crypto-config/peerOrganizations/registrar.land-registry.com/users/Admin@registrar.land-registry.com/msp/keystore/server.key
+          clientSignedCert:
+            path: /crypto-config/peerOrganizations/registrar.land-registry.com/users/Admin@registrar.land-registry.com/msp/signcerts/Admin@registrar.land-registry.com-cert.pem
+    connectionProfile:
+      path: ./connection-registrar.yaml
+      discover: true
+
+  - mspid: GovernmentMSP
+    identities:
+      certificates:
+        - name: Admin
+          clientPrivateKey:
+            path: /crypto-config/peerOrganizations/government.land-registry.com/users/Admin@government.land-registry.com/msp/keystore/server.key
+          clientSignedCert:
+            path: /crypto-config/peerOrganizations/government.land-registry.com/users/Admin@government.land-registry.com/msp/signcerts/Admin@government.land-registry.com-cert.pem
+    connectionProfile:
+      path: ./connection-government.yaml
+      discover: true

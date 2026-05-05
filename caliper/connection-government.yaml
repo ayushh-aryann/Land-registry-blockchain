@@ -1,0 +1,40 @@
+name: government-connection
+version: "1.0.0"
+client:
+  organization: GovernmentMSP
+  connection:
+    timeout:
+      peer: { endorser: "300" }
+      orderer: "300"
+organizations:
+  GovernmentMSP:
+    mspid: GovernmentMSP
+    peers: [peer0.government.land-registry.com, peer1.government.land-registry.com]
+peers:
+  peer0.government.land-registry.com:
+    url: grpcs://peer0.government.land-registry.com:9051
+    tlsCACerts:
+      path: /crypto-config/peerOrganizations/government.land-registry.com/peers/peer0.government.land-registry.com/tls/ca.crt
+    grpcOptions:
+      ssl-target-name-override: peer0.government.land-registry.com
+  peer1.government.land-registry.com:
+    url: grpcs://peer1.government.land-registry.com:10051
+    tlsCACerts:
+      path: /crypto-config/peerOrganizations/government.land-registry.com/peers/peer1.government.land-registry.com/tls/ca.crt
+    grpcOptions:
+      ssl-target-name-override: peer1.government.land-registry.com
+orderers:
+  orderer.orderer.land-registry.com:
+    url: grpcs://orderer.orderer.land-registry.com:7050
+    tlsCACerts:
+      path: /crypto-config/ordererOrganizations/orderer.land-registry.com/orderers/orderer.orderer.land-registry.com/tls/ca.crt
+channels:
+  land-channel:
+    orderers: [orderer.orderer.land-registry.com]
+    peers:
+      peer0.government.land-registry.com:
+        endorsingPeer: true
+        chaincodeQuery: true
+      peer1.government.land-registry.com:
+        endorsingPeer: true
+        chaincodeQuery: true
